@@ -5,7 +5,7 @@ edition = "2024"
 authors = ["Hull City Chinese Supporters Network"]
 description = "A local network guard for AI service connections"
 license-file = "LICENSE"
-repository = "https://github.com/cby15996936913-beep/ai-network-guard"
+repository = "https://github.com/n8268y9p46-debug/ai-network-guard"
 
 [dependencies]
 anyhow = "1"

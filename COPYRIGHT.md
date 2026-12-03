@@ -26,7 +26,7 @@ LICENSE，并说明所作修改。不得删除、隐藏或篡改原作者署名�
 对网络连接的影响。因使用本软件造成的任何直接或间接损失，作者不承担责任。
 
 【Official source / 官方发布渠道】
-GitHub repository: https://github.com/cby15996936913-beep/ai-network-guard
+GitHub repository: https://github.com/n8268y9p46-debug/ai-network-guard
 该地址须在远端仓库创建后方可访问。请核对发布者与源码；作者不会在付费渠道
 售卖本软件。
 
