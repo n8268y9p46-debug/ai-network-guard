@@ -1,0 +1,68 @@
+AI Network Guard 非商业许可 1.0
+AI Network Guard Non-Commercial License 1.0
+============================================================
+
+版权所有 (C) 2026 Hull City Chinese Supporters Network
+Copyright (C) 2026 Hull City Chinese Supporters Network
+
+本许可适用于本仓库中由版权方创作并拥有权利的源代码、资源文件和文档
+（下称「本软件」）。第三方组件不受本许可重新许可，仍适用其各自许可证。
+This license applies to the source code, assets and documentation in this
+repository owned by the copyright holder (the "Software"). Third-party
+components remain under their respective licenses and are not relicensed.
+
+一、允许 / Permitted
+------------------------------------------------------------
+在遵守本许可的前提下，任何人均可为非商业目的使用、运行、复制、研究、修改、
+改编及分发本软件，包括分发修改版本。
+
+Subject to this License, anyone may use, run, copy, study, modify, adapt,
+and redistribute the Software, including modified versions, for
+non-commercial purposes.
+
+二、分发条件 / Redistribution Conditions
+------------------------------------------------------------
+分发本软件或其修改版本时，必须：
+1. 随副本保留本 LICENSE 和 COPYRIGHT.md；
+2. 保留原有版权、许可及免责声明，不得删除、隐藏或篡改；
+3. 对修改版本显著说明修改内容及修改者；
+4. 不得暗示作者或项目为衍生版本背书。
+
+When redistributing the Software or a modified version, you must:
+1. Include this LICENSE and COPYRIGHT.md with the copy;
+2. Preserve existing copyright, license, and disclaimer notices;
+3. Clearly identify modifications and their author; and
+4. Not imply endorsement by the original author or project.
+
+三、禁止商业用途 / No Commercial Use
+------------------------------------------------------------
+不得将本软件或其主要功能用于商业目的，包括但不限于出售、出租、收费提供服务、
+付费分发、捆绑进收费产品或服务、广告变现，或作为付费课程及付费社群的一部分。
+商业使用须事先取得版权方书面授权。
+
+You may not use the Software or its principal functionality for commercial
+purposes, including selling, renting, charging for a service, paid
+distribution, bundling into a paid product or service, advertising revenue,
+or inclusion in paid courses or communities. Commercial use requires the
+copyright holder's prior written permission.
+
+四、商标 / Trademarks
+------------------------------------------------------------
+本许可不授予使用作者、项目或相关组织名称及标识作为衍生作品背书的权利。
+This License does not grant the right to use the author's, project's, or
+related organization's names or marks to endorse derivative works.
+
+五、免责声明 / Disclaimer
+------------------------------------------------------------
+本软件按「现状」提供，不附带任何明示或暗示的担保。在适用法律允许的范围内，
+作者不对因使用或无法使用本软件造成的任何损失承担责任。
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. TO THE
+EXTENT PERMITTED BY LAW, THE AUTHOR SHALL NOT BE LIABLE FOR DAMAGES ARISING
+FROM THE USE OR INABILITY TO USE THE SOFTWARE.
+
+联系 / Contact: debug@hullcity.org.uk
+
+本许可为自定义非商业许可，不是 OSI 认证的开源许可证。
+This is a custom non-commercial license and is not an OSI-approved
+open-source license.

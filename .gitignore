@@ -1,0 +1,9 @@
+/target/
+/.env
+/.env.*
+!/.env.example
+*.pfx
+*.p12
+*.key
+*.log
+*.tmp

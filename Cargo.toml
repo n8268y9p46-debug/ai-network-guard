@@ -1,0 +1,23 @@
+[package]
+name = "ai-network-guard"
+version = "0.2.2"
+edition = "2024"
+authors = ["Hull City Chinese Supporters Network"]
+description = "A local network guard for AI service connections"
+license-file = "LICENSE"
+repository = "https://github.com/cby15996936913-beep/ai-network-guard"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "socks"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
+tokio-socks = "0.5"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_NetworkManagement_WindowsFilteringPlatform", "Win32_Security", "Win32_System_Console", "Win32_System_LibraryLoader", "Win32_System_Rpc", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(windows)'.build-dependencies]
+winres = "0.1"

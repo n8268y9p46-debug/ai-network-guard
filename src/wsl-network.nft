@@ -1,0 +1,15 @@
+table inet ai_network_guard_wsl_v1 {
+    comment "AI Network Guard WSL network lock v1"
+    chain guard_input {
+        type filter hook input priority -310; policy accept;
+        iifname != "lo" counter drop
+    }
+    chain guard_output {
+        type filter hook output priority -310; policy accept;
+        oifname != "lo" counter drop
+    }
+    chain guard_forward {
+        type filter hook forward priority -310; policy accept;
+        counter drop
+    }
+}

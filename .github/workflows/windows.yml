@@ -1,0 +1,40 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run tests
+        run: cargo test --release --locked
+      - name: Build release
+        run: cargo build --release --locked
+      - name: Prepare distributable package
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'AI-Network-Guard'
+          New-Item -ItemType Directory -Path $package | Out-Null
+          Copy-Item target/release/ai-network-guard.exe $package
+          Copy-Item LICENSE, COPYRIGHT.md, README.md, Start-Guarded.ps1 $package
+          Compress-Archive -Path (Join-Path $package '*') -DestinationPath (Join-Path $env:RUNNER_TEMP 'AI-Network-Guard-Windows-x64.zip')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AI-Network-Guard-Windows-x64
+          path: ${{ runner.temp }}/AI-Network-Guard-Windows-x64.zip
+          if-no-files-found: error
