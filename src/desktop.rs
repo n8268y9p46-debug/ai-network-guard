@@ -389,6 +389,14 @@ impl Panel {
             policy: store.load()?,
             ..GuardState::new(locked)
         });
+        if windows_network::elevated() {
+            self.discovered.extend(windows_network::discover()?.targets());
+            let mut block = ApplicationBlock::new()?;
+            block.sync(&self.discovered, None)
+                .context("无法安装应用断路规则，防护未启动")?;
+            self.application_block = Some(block);
+            self.application_error = None;
+        }
         self.session = Some(Session {
             port,
             state: state.clone(),
@@ -622,8 +630,9 @@ impl Panel {
         };
         let app = match (&self.application_block, &self.application_error) {
             (_, Some(error)) => format!("应用接管失败：{error}"),
+            (Some(block), _) if block.count() == 0 => "应用接管待命 · 尚未识别到目标程序。".into(),
             (Some(block), _) => format!("应用接管已启用 · 已限制 {} 个程序路径", block.count()),
-            _ => "应用接管未启用。".into(),
+            _ => "仅代理保护 · 应用仍可直连；以管理员身份启动可封锁直连。".into(),
         };
         let machine = format!("{global}\r\n{app}");
         if self.previous_machine != machine {

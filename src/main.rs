@@ -707,6 +707,9 @@ async fn serve(
 #[tokio::main]
 async fn main() -> Result<()> {
     #[cfg(windows)]
+    ensure!(windows_network::elevated(), "请以管理员身份运行 AI 网络断路器");
+
+    #[cfg(windows)]
     if std::env::args_os().len() == 1 {
         return desktop::run();
     }
