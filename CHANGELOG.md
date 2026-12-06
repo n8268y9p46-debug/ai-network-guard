@@ -57,3 +57,41 @@
 
 - Windows HTTPS 探测改用 Schannel，遵循系统证书信任库并保留证书验证。受 Windows 信任的 Kaspersky HTTPS 扫描证书不再因缺少 Rustls 内置根证书而触发断路。
 - Windows EXE 声明 requireAdministrator，双击时由系统按当前 UAC 策略执行，所有启动入口均检查管理员权限。
+
+### Windows 应用接管保留本机通信
+
+- 应用接管规则持续拦截已识别程序的非回环连接，保留 IPv4 和 IPv6 回环供本地语言服务及断路器使用。出口检查失败时，代理仍拒绝并关闭转发隧道。
+- 接管不会为正在运行的窗口补配代理。需使用支持代理的启动方式；如果应用能通过其他本机代理转发，回环例外也可能成为旁路。
+
+### Windows 一键启动应用
+
+- 控制窗口增加反重力、Codex CLI、Claude Code 和专用浏览器入口。出口检查通过且系统急停解除后才可启动。
+- 三个客户端启动前先锁定可执行文件的外网直连，并给新进程传入本地代理环境；正在运行的反重力会被保留。专用 Edge 或 Chrome 使用独立代理配置，避免接管日常浏览器。
+- 启动的进程继承断网器的管理员权限；Codex 和 Claude 需要已安装原生 CLI。
+
+### 0.2.5 · 启动按钮移至窗口上方
+
+- 四个应用启动按钮移至「复核放行」下方、出口状态上方。窗口标题显示当前版本，便于辨别托盘中的旧实例。
+
+### 0.2.6 · 专用浏览器启动
+
+- 专用 Edge 或 Chrome 改由 Windows Shell 打开，保留独立配置目录和代理参数，避开此前直接创建浏览器进程返回错误 50 的启动路径。
+
+
+### 0.2.7 · 跟随系统出口联动与防火墙容错修复（2026-12-06）
+
+- 新增「跟随系统出口」模式与独立应用防火墙线程（`src/app_guard.rs`）：使用系统路由时，按出口探测状态通过 Windows 筛选平台动态放行或阻断已识别应用的出站 IPv4，持续拦截外部入站与 IPv6，保留 IPv4/IPv6 回环。
+- 修复 `ApplicationBlock::sync` 遇到已失效或单个不可识别 exe 路径时阻断整体 WFP 规则同步的问题，改为自动清理不存在路径、优先提交全部有效应用的规则后再上报个别异常，并补全 `AppGuard` 初始化时的即时状态同步。
+- 补齐 `discover-network.ps1` 对 `language_server_windows_x64.exe` 的静态预扫描，缩小启动 Antigravity 后的规则空窗期；完善「跟随系统出口」模式下取消应用接管时的直连风险提示与常量定义。
+- 修复窗口模式调用 `FreeConsole()` 后未清零标准句柄导致一键启动 `codex.exe`、`Antigravity.exe` 等子进程报 `os error 50`（不支持该请求）的问题：释放控制台后立即调用 `SetStdHandle` 清零 `STD_INPUT_HANDLE` / `STD_OUTPUT_HANDLE` / `STD_ERROR_HANDLE`，并为 GUI 启动项显式设置 `Stdio::null()`。
+- 控制窗口新增「ChatGPT」一键启动入口：在「跟随系统出口」且应用接管生效时，先将 Microsoft Store 版 ChatGPT（`OpenAI.Codex`）及其后台组件同步写入 WFP 规则，再经 `shell:AppsFolder\OpenAI.Codex_2p2nqsd0c76g0!App` 拉起桌面应用；未勾选「跟随系统出口」时提示切换模式或改用专用浏览器。
+- 优化「反重力」一键启动检测：检测到 `Antigravity.exe` 或其后台语言服务仍有残留进程时，弹窗提供「是/否」选项（默认「否」），点击「是」可彻底结束所有反重力进程树并等待完全退出后自动重新启动。
+
+### 补充更新（2026-12-06 — 反重力一键启动自动附带 CDP 参数）
+
+- 在 `src/desktop.rs`（`LAUNCH_ANTIGRAVITY`）与 `Start-Guarded.ps1` 中为 Antigravity 启动命令自动追加 `--remote-debugging-port=0`（不依赖代理开关，直连/代理模式均生效），确保通过断网器一键启动反重力后 `agy-capsule` 等依赖本地 `DevToolsActivePort` 的插件底栏正常显示。
+- 已完成 Release 编译（零警告）、12 项单元测试全通过，并复用 Hull City CN 代码签名证书（指纹 `CFC138F37DB44E90491F639726944466D6E539F3`，SHA-256）重签并复检 `Status=Valid`，已无损替换至 `target\release\ai-network-guard.exe`（重启断网器后生效）。
+
+### 0.2.7 · GitHub 构建检查
+
+- CI 测试阶段单独构建无需提升权限的测试程序，正式 EXE 仍嵌入管理员清单。本地按 CI 步骤验证，12 项测试通过，需管理员的隔离防火墙用例在常规 CI 中跳过。

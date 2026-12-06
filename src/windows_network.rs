@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use std::{
-    collections::{BTreeSet, HashSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     ffi::OsStr,
     net::{Ipv4Addr, SocketAddr},
     os::windows::{ffi::OsStrExt, process::CommandExt},
@@ -21,7 +21,11 @@ use windows_sys::{
 };
 
 const HARD_SUBLAYER: GUID = GUID::from_u128(0x882427e7_ec2a_49e8_893b_23caa41fb300);
+// Use a separate dynamic sublayer for the isolated firewall regression process.
+#[cfg(not(test))]
 const APP_SUBLAYER: GUID = GUID::from_u128(0x882427e7_ec2a_49e8_893b_23caa41fb310);
+#[cfg(test)]
+const APP_SUBLAYER: GUID = GUID::from_u128(0xc2db1521_0acd_4c66_ad29_a7c45bf72972);
 const HARD_BASE: u128 = 0x882427e7_ec2a_49e8_893b_23caa41fb320;
 const HARD_LAYERS: [GUID; 6] = [
     FWPM_LAYER_OUTBOUND_IPPACKET_V4,
@@ -274,7 +278,8 @@ pub(super) struct ApplicationBlock {
     engine: Engine,
     ids: Vec<u64>,
     targets: BTreeSet<PathBuf>,
-    guarded_port: Option<u16>,
+    app_ids: BTreeMap<PathBuf, Vec<u8>>,
+    system_open: bool,
 }
 
 impl ApplicationBlock {
@@ -285,112 +290,101 @@ impl ApplicationBlock {
             engine,
             ids: Vec::new(),
             targets: BTreeSet::new(),
-            guarded_port: None,
+            app_ids: BTreeMap::new(),
+            system_open: false,
         })
     }
 
-    pub fn sync(&mut self, targets: &BTreeSet<PathBuf>, guarded_port: Option<u16>) -> Result<()> {
-        if &self.targets == targets && self.guarded_port == guarded_port {
-            return Ok(());
-        }
-        let mut ids = Vec::new();
-        self.engine.transaction(|| {
-            for id in &self.ids {
-                check(
-                    unsafe { FwpmFilterDeleteById0(self.engine.0, *id) },
-                    "无法更新旧的应用断路规则",
-                )?;
+    pub fn active_count(&self) -> usize {
+        self.targets.len()
+    }
+
+    pub fn sync(&mut self, targets: &BTreeSet<PathBuf>, system_open: bool) -> Result<()> {
+        let mut effective = BTreeSet::new();
+        let mut failures = Vec::new();
+        for target in targets {
+            if self.app_ids.contains_key(target) {
+                if target.is_file() {
+                    effective.insert(target.clone());
+                }
+                continue;
             }
-            for target in targets {
-                let path = wide(target.as_os_str());
-                let mut app_id = null_mut();
-                check(
-                    unsafe { FwpmGetAppIdFromFileName0(path.as_ptr(), &mut app_id) },
-                    &format!("无法识别应用 {}", target.display()),
-                )?;
-                let result = (|| {
+            if !target.is_file() {
+                continue;
+            }
+            let mut raw = null_mut();
+            match check(
+                unsafe { FwpmGetAppIdFromFileName0(wide(target.as_os_str()).as_ptr(), &mut raw) },
+                &format!("无法识别应用 {}", target.display()),
+            ) {
+                Ok(()) => {
+                    let bytes =
+                        unsafe { std::slice::from_raw_parts((*raw).data, (*raw).size as usize) }
+                            .to_vec();
+                    free(raw);
+                    self.app_ids.insert(target.clone(), bytes);
+                    effective.insert(target.clone());
+                }
+                Err(error) => failures.push(format!("{error:#}")),
+            }
+        }
+        if self.targets != effective || self.system_open != system_open {
+            let mut ids = Vec::new();
+            self.engine.transaction(|| {
+                for id in &self.ids {
+                    check(
+                        unsafe { FwpmFilterDeleteById0(self.engine.0, *id) },
+                        "无法更新旧的应用断路规则",
+                    )?;
+                }
+                for target in &effective {
+                    let bytes = &self.app_ids[target];
+                    let mut app_id = FWP_BYTE_BLOB {
+                        size: bytes.len() as u32,
+                        data: bytes.as_ptr().cast_mut(),
+                    };
                     let condition = FWPM_FILTER_CONDITION0 {
                         fieldKey: FWPM_CONDITION_ALE_APP_ID,
                         matchType: FWP_MATCH_EQUAL,
                         conditionValue: FWP_CONDITION_VALUE0 {
                             r#type: FWP_BYTE_BLOB_TYPE,
-                            Anonymous: FWP_CONDITION_VALUE0_0 { byteBlob: app_id },
+                            Anonymous: FWP_CONDITION_VALUE0_0 {
+                                byteBlob: &mut app_id,
+                            },
                         },
                     };
-                    if let Some(port) = guarded_port {
-                        // Block address and port mismatches independently. Only IPv4 loopback
-                        // TCP to the guard is exempt from outbound application enforcement.
-                        let address = FWPM_FILTER_CONDITION0 {
-                            fieldKey: FWPM_CONDITION_IP_REMOTE_ADDRESS,
-                            matchType: FWP_MATCH_NOT_EQUAL,
-                            conditionValue: FWP_CONDITION_VALUE0 {
-                                r#type: FWP_UINT32,
-                                Anonymous: FWP_CONDITION_VALUE0_0 {
-                                    uint32: u32::from(std::net::Ipv4Addr::LOCALHOST),
-                                },
+                    let external = FWPM_FILTER_CONDITION0 {
+                        fieldKey: FWPM_CONDITION_FLAGS,
+                        matchType: FWP_MATCH_FLAGS_NONE_SET,
+                        conditionValue: FWP_CONDITION_VALUE0 {
+                            r#type: FWP_UINT32,
+                            Anonymous: FWP_CONDITION_VALUE0_0 {
+                                uint32: FWP_CONDITION_FLAG_IS_LOOPBACK,
                             },
-                        };
-                        let port = FWPM_FILTER_CONDITION0 {
-                            fieldKey: FWPM_CONDITION_IP_REMOTE_PORT,
-                            matchType: FWP_MATCH_NOT_EQUAL,
-                            conditionValue: FWP_CONDITION_VALUE0 {
-                                r#type: FWP_UINT16,
-                                Anonymous: FWP_CONDITION_VALUE0_0 { uint16: port },
-                            },
-                        };
-                        let protocol = FWPM_FILTER_CONDITION0 {
-                            fieldKey: FWPM_CONDITION_IP_PROTOCOL,
-                            matchType: FWP_MATCH_NOT_EQUAL,
-                            conditionValue: FWP_CONDITION_VALUE0 {
-                                r#type: FWP_UINT8,
-                                Anonymous: FWP_CONDITION_VALUE0_0 { uint8: 6 },
-                            },
-                        };
-                        for mismatch in [address, port, protocol] {
-                            ids.push(self.engine.add_conditions(
-                                GUID::from_u128(0),
-                                FWPM_LAYER_ALE_AUTH_CONNECT_V4,
-                                APP_SUBLAYER,
-                                &mut [condition, mismatch],
-                                false,
-                            )?);
-                        }
-                        // Force inbound and any IPv6 originating traffic to remain blocked.
-                        for layer in &APP_LAYERS[1..] {
-                            ids.push(self.engine.add_conditions(
-                                GUID::from_u128(0),
-                                *layer,
-                                APP_SUBLAYER,
-                                &mut [condition],
-                                false,
-                            )?);
-                        }
-                    } else {
-                        for layer in APP_LAYERS {
-                            ids.push(self.engine.add_conditions(
-                                GUID::from_u128(0),
-                                layer,
-                                APP_SUBLAYER,
-                                &mut [condition],
-                                false,
-                            )?);
-                        }
+                        },
+                    };
+                    // Only outbound IPv4 uses the inspected system route. Keep
+                    // external inbound and IPv6 restrictions even while open.
+                    for &layer in &APP_LAYERS[usize::from(system_open)..] {
+                        ids.push(self.engine.add_conditions(
+                            GUID::from_u128(0),
+                            layer,
+                            APP_SUBLAYER,
+                            &mut [condition, external],
+                            false,
+                        )?);
                     }
-                    Ok::<_, anyhow::Error>(())
-                })();
-                free(app_id);
-                result?;
-            }
-            Ok(())
-        })?;
-        self.ids = ids;
-        self.targets.clone_from(targets);
-        self.guarded_port = guarded_port;
+                }
+                Ok(())
+            })?;
+            self.ids = ids;
+            self.targets = effective;
+            self.system_open = system_open;
+        }
+        if let Some(first) = failures.first() {
+            bail!("{first}");
+        }
         Ok(())
-    }
-
-    pub fn count(&self) -> usize {
-        self.targets.len()
     }
 }
 
@@ -433,6 +427,27 @@ fn known_application(name: &str, path: &Path) -> bool {
 }
 
 impl Inventory {
+    pub fn antigravity_pids(&self) -> Vec<u32> {
+        let mut pids = BTreeSet::new();
+        for entry in &self.processes {
+            if entry.pid == 0 {
+                continue;
+            }
+            let is_antigravity_ls = (entry.name.eq_ignore_ascii_case("language_server.exe")
+                || entry
+                    .name
+                    .eq_ignore_ascii_case("language_server_windows_x64.exe"))
+                && entry
+                    .path
+                    .as_ref()
+                    .is_some_and(|path| known_application(&entry.name, path));
+            if entry.name.eq_ignore_ascii_case("Antigravity.exe") || is_antigravity_ls {
+                pids.insert(entry.pid);
+            }
+        }
+        pids.into_iter().collect()
+    }
+
     pub fn targets(&self) -> BTreeSet<PathBuf> {
         self.processes
             .iter()

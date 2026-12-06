@@ -19,6 +19,8 @@ $candidateIds = @($candidates | ForEach-Object { $_.pid })
 $installed = @(
     "$env:LOCALAPPDATA\Programs\antigravity\Antigravity.exe",
     "$env:LOCALAPPDATA\Programs\antigravity\resources\bin\language_server.exe",
+    "$env:LOCALAPPDATA\Programs\antigravity\resources\bin\language_server_windows_x64.exe",
+    "$env:LOCALAPPDATA\Programs\antigravity\resources\app\extensions\antigravity\bin\language_server_windows_x64.exe",
     "$env:USERPROFILE\.local\bin\claude.exe"
 )
 $installed += @(Get-AppxPackage -Name OpenAI.Codex | ForEach-Object {

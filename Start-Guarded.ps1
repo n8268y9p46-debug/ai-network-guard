@@ -31,7 +31,7 @@ switch ($App) {
         if (!$Executable) {
             $Executable = Join-Path $env:LOCALAPPDATA 'Programs\antigravity\Antigravity.exe'
         }
-        $AppArgs = @("--proxy-server=$proxy", '--disable-quic') + $AppArgs
+        $AppArgs = @("--proxy-server=$proxy", '--disable-quic', '--remote-debugging-port=0') + $AppArgs
     }
     'Browser' {
         if (!$Executable) {
@@ -49,7 +49,7 @@ switch ($App) {
             "--proxy-server=$proxy",
             '--disable-quic',
             '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
-            '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'
+            '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'
         ) + $AppArgs
     }
 }

@@ -22,6 +22,8 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Run tests
+        env:
+          AI_NETWORK_GUARD_CI_TEST: '1'
         run: cargo test --release --locked
       - name: Build release
         run: cargo build --release --locked

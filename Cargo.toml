@@ -1,6 +1,6 @@
 [package]
 name = "ai-network-guard"
-version = "0.2.4"
+version = "0.2.7"
 edition = "2024"
 authors = ["Hull City Chinese Supporters Network"]
 description = "A local network guard for AI service connections"
